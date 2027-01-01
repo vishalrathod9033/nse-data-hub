@@ -1,0 +1,35 @@
+name: Update NSE EOD Data Hub
+on:
+  schedule:
+    # 18:30 IST (13:00 UTC) Mon-Fri
+    - cron: "0 13 * * 1-5"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nse-data-hub-update
+  cancel-in-progress: false
+jobs:
+  update-hub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install requests
+        run: pip install --no-cache-dir requests
+      - name: Build nse_eod_intel.json
+        run: python nse_data_hub_builder.py
+      - name: Commit updated JSON (only if changed)
+        run: |
+          if [ -n "$(git status --porcelain nse_eod_intel.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add nse_eod_intel.json
+            git commit -m "chore: update nse_eod_intel.json"
+            git push
+          else
+            echo "No changes to commit."
+          fi
